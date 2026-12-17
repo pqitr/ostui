@@ -79,6 +79,16 @@ set -g focus-events on
 
 If multiple compositor windows share the same owning PID and cannot be identified uniquely, ostui safely falls back to Kitty's terminal focus events.
 
+### Interception state file
+
+OpenSnitch cannot be asked whether interception is on, so ostui records what it knows in `--state-file` for status bars such as Waybar:
+
+```json
+{"unix:local":"off"}
+```
+
+Each daemon with an open notification stream is listed by its node address. Its state starts as `on`, the daemon's default, and changes only when the daemon confirms an enable or disable, including the disable that `--start-disabled` sends on connect. The file holds `{}` while no daemon is connected and is removed when ostui exits.
+
 ### Flags
 
 | Flag | Default | Description |
@@ -95,6 +105,8 @@ If multiple compositor windows share the same owning PID and cannot be identifie
 | `--max-connections` | `100000` | Maximum connection rows to keep; `0` disables count cleanup |
 | `--max-alerts` | `10000` | Maximum alert rows to keep; `0` disables count cleanup |
 | `--max-log-size` | `10485760` | Rotate `ostui.log` to `.1` above this many bytes; `0` disables rotation |
+| `--start-disabled` | `false` | Disable interception whenever a daemon connects, until toggled on with `i`; a toggle the daemon confirmed is kept across daemon reconnects, not ostui restarts |
+| `--state-file` | `$XDG_RUNTIME_DIR/ostui/interception.json` | JSON file with each connected daemon's interception state; empty disables it, as does an unset or relative `XDG_RUNTIME_DIR` |
 
 ## Key Bindings
 
@@ -104,7 +116,8 @@ If multiple compositor windows share the same owning PID and cannot be identifie
 |---|---|
 | `1`-`5` | Switch tab (Dashboard, Rules, Nodes, Firewall, Alerts) |
 | `?` | Help overlay |
-| `q` | Quit |
+| `g`/`G`, `Home`/`End` | Jump to the first / last row of a list |
+| `Ctrl+C` | Quit |
 
 ### Dashboard
 

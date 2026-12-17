@@ -219,6 +219,23 @@ func TestConfigFields(t *testing.T) {
 	}
 }
 
+func TestDefaultStateFileUsesRuntimeDir(t *testing.T) {
+	tests := []struct {
+		runtimeDir string
+		want       string
+	}{
+		{"/run/user/1000", "/run/user/1000/ostui/interception.json"},
+		{"", ""},
+		{"run/user/1000", ""},
+	}
+	for _, tt := range tests {
+		t.Setenv("XDG_RUNTIME_DIR", tt.runtimeDir)
+		if got := defaultStateFile(); got != tt.want {
+			t.Errorf("XDG_RUNTIME_DIR=%q: defaultStateFile() = %q, want %q", tt.runtimeDir, got, tt.want)
+		}
+	}
+}
+
 func TestSocketProtoEdgeCases(t *testing.T) {
 	// Very short socket strings should fall through to TCP.
 	c := &Config{Socket: "ab"}

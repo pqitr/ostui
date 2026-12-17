@@ -21,6 +21,8 @@ type Config struct {
 	MaxConnections  int // maximum stored connection rows; <=0 disables count-based cleanup
 	MaxAlerts       int // maximum stored alert rows; <=0 disables count-based cleanup
 	MaxLogSize      int64
+	StartDisabled   bool   // disable interception whenever a daemon connects, until toggled on
+	StateFile       string // JSON file with each connected daemon's interception state; empty disables it
 }
 
 func Load() *Config {
@@ -39,6 +41,8 @@ func Load() *Config {
 	flag.IntVar(&c.MaxConnections, "max-connections", 100000, "Maximum connection history rows to keep (0 disables count cleanup)")
 	flag.IntVar(&c.MaxAlerts, "max-alerts", 10000, "Maximum alert rows to keep (0 disables count cleanup)")
 	flag.Int64Var(&c.MaxLogSize, "max-log-size", 10*1024*1024, "Rotate log when it exceeds this many bytes (0 disables rotation)")
+	flag.BoolVar(&c.StartDisabled, "start-disabled", false, "Disable interception whenever a daemon connects, until toggled on")
+	flag.StringVar(&c.StateFile, "state-file", defaultStateFile(), "JSON file recording each connected daemon's interception state (empty disables)")
 	flag.Parse()
 
 	if c.DBFile == "" || c.LogFile == "" {
@@ -59,6 +63,15 @@ func Load() *Config {
 	}
 
 	return c
+}
+
+func defaultStateFile() string {
+	dir := os.Getenv("XDG_RUNTIME_DIR")
+	// The XDG Base Directory spec requires ignoring relative paths.
+	if !filepath.IsAbs(dir) {
+		return ""
+	}
+	return filepath.Join(dir, "ostui", "interception.json")
 }
 
 func (c *Config) SocketProto() (proto, addr string) {

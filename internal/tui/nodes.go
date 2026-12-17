@@ -26,7 +26,8 @@ type nodesModel struct {
 	confirmDel    bool
 
 	// Track interception state per node addr.
-	intercepting map[string]bool
+	intercepting  map[string]bool
+	startDisabled bool
 }
 
 func newNodesModel(database *db.DB, eventBus *bus.EventBus) *nodesModel {
@@ -44,10 +45,10 @@ func (m *nodesModel) loadNodes() {
 		return
 	}
 	m.nodes = nodes
-	// Default new nodes to intercepting=true (daemon default).
+	// Default new nodes to the daemon's start state, or off when the server disables it on connect.
 	for _, n := range m.nodes {
 		if _, ok := m.intercepting[n.Addr]; !ok {
-			m.intercepting[n.Addr] = true
+			m.intercepting[n.Addr] = !m.startDisabled
 		}
 	}
 }

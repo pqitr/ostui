@@ -17,6 +17,8 @@ import (
 	pb "github.com/safedoor/ostui/proto/protocol"
 )
 
+const stopTimeout = time.Second
+
 type Server struct {
 	cfg      *config.Config
 	bus      *bus.EventBus
@@ -66,7 +68,12 @@ func (s *Server) RouteNotifications() {
 			} else {
 				node, ok := s.svc.nodes.Get(out.NodeAddr)
 				if !ok {
-					log.Fatalf("FATAL: RouteNotifications: node %s not found, notification type=%s cannot be delivered", out.NodeAddr, out.Notification.Type)
+					log.Printf("ERROR RouteNotifications: node %s has not connected yet, dropping notification type=%s", out.NodeAddr, out.Notification.Type)
+					continue
+				}
+				// STOP leaves the daemon's interception as it is; forgetting the toggle makes the next connect honour --start-disabled.
+				if out.Notification.Type == pb.Action_STOP {
+					node.interceptOn.Store(false)
 				}
 				select {
 				case node.NotifQueue <- out.Notification:
@@ -98,7 +105,14 @@ func (s *Server) Start() error {
 
 func (s *Server) Stop() {
 	log.Println("gRPC server stopping")
+	s.svc.interception.remove()
+	// Daemons never end their notification stream, so a graceful stop alone waits until they disconnect.
+	force := time.AfterFunc(stopTimeout, func() {
+		log.Printf("gRPC graceful stop timed out after %v, closing connections", stopTimeout)
+		s.grpc.Stop()
+	})
 	s.grpc.GracefulStop()
+	force.Stop()
 	if s.listener != nil {
 		s.listener.Close()
 	}

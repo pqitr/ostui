@@ -1,9 +1,12 @@
 package server
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"google.golang.org/grpc"
 
 	"github.com/safedoor/ostui/internal/bus"
 	"github.com/safedoor/ostui/internal/config"
@@ -457,6 +460,82 @@ func TestOverwriteConfigInvalidJSON(t *testing.T) {
 	// Should not panic; config should remain unchanged.
 	if clientCfg.Config != "not json" {
 		t.Fatalf("expected config to remain unchanged on invalid JSON, got %q", clientCfg.Config)
+	}
+}
+
+type fakeNotificationStream struct {
+	grpc.ServerStream
+	ctx  context.Context
+	sent chan *pb.Notification
+}
+
+func (f *fakeNotificationStream) Context() context.Context { return f.ctx }
+
+func (f *fakeNotificationStream) Send(n *pb.Notification) error {
+	f.sent <- n
+	return nil
+}
+
+func (f *fakeNotificationStream) Recv() (*pb.NotificationReply, error) {
+	<-f.ctx.Done()
+	return nil, f.ctx.Err()
+}
+
+// startNotificationStream runs Notifications until the test ends; a context without a peer maps to node "unix:local".
+func startNotificationStream(t *testing.T, svc *service) *fakeNotificationStream {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	stream := &fakeNotificationStream{ctx: ctx, sent: make(chan *pb.Notification, 8)}
+	errCh := make(chan error, 1)
+	go func() { errCh <- svc.Notifications(stream) }()
+	t.Cleanup(func() {
+		cancel()
+		<-errCh
+	})
+	return stream
+}
+
+func nextSent(t *testing.T, stream *fakeNotificationStream) *pb.Notification {
+	t.Helper()
+	select {
+	case n := <-stream.sent:
+		return n
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for a notification to be sent")
+		return nil
+	}
+}
+
+func TestNotificationsStartDisabledDisablesOnConnect(t *testing.T) {
+	tests := []struct {
+		name          string
+		startDisabled bool
+		interceptOn   bool
+		wantDisable   bool
+	}{
+		{"flag unset", false, false, false},
+		{"not toggled on", true, false, true},
+		{"toggled on before reconnect", true, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := testConfig()
+			cfg.StartDisabled = tt.startDisabled
+			svc := newService(cfg, bus.New(), openTestDB(t))
+			node := svc.nodes.Register("unix:local", makeTestConfig(), "")
+			node.interceptOn.Store(tt.interceptOn)
+			node.NotifQueue <- &pb.Notification{Id: 1, Type: pb.Action_ENABLE_FIREWALL}
+
+			stream := startNotificationStream(t, svc)
+			if tt.wantDisable {
+				if got := nextSent(t, stream).Type; got != pb.Action_DISABLE_INTERCEPTION {
+					t.Fatalf("expected DISABLE_INTERCEPTION on connect, got %s", got)
+				}
+			}
+			if got := nextSent(t, stream); got.Id != 1 {
+				t.Fatalf("expected the queued notification next, got %s id=%d", got.Type, got.Id)
+			}
+		})
 	}
 }
 

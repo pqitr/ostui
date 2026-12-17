@@ -3,6 +3,7 @@ package server
 import (
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	pb "github.com/safedoor/ostui/proto/protocol"
@@ -10,12 +11,15 @@ import (
 
 // NodeState holds per-node runtime state.
 type NodeState struct {
-	Addr         string
-	Config       *pb.ClientConfig
-	NotifQueue   chan *pb.Notification // outgoing notifications to this daemon
-	LastSeen     time.Time
-	Online       bool
-	SessionPeer  string // gRPC context.peer() for this session
+	Addr        string
+	Config      *pb.ClientConfig
+	NotifQueue  chan *pb.Notification // outgoing notifications to this daemon
+	LastSeen    time.Time
+	Online      bool
+	SessionPeer string // gRPC context.peer() for this session
+
+	// interceptOn is the node's interception state as far as ostui knows; it survives daemon reconnects.
+	interceptOn atomic.Bool
 
 	mu sync.Mutex
 }

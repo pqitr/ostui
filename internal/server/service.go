@@ -19,10 +19,11 @@ import (
 type service struct {
 	pb.UnimplementedUIServer
 
-	cfg   *config.Config
-	bus   *bus.EventBus
-	db    *db.DB
-	nodes *NodeRegistry
+	cfg          *config.Config
+	bus          *bus.EventBus
+	db           *db.DB
+	nodes        *NodeRegistry
+	interception *interceptionFile
 
 	lastStatsMu sync.Mutex
 	lastStats   map[string]map[daemonEventIdentity]struct{}
@@ -68,12 +69,13 @@ type nodePersistState struct {
 
 func newService(cfg *config.Config, eventBus *bus.EventBus, database *db.DB) *service {
 	return &service{
-		cfg:         cfg,
-		bus:         eventBus,
-		db:          database,
-		nodes:       newNodeRegistry(),
-		lastStats:   make(map[string]map[daemonEventIdentity]struct{}),
-		nodePersist: make(map[string]nodePersistState),
+		cfg:          cfg,
+		bus:          eventBus,
+		db:           database,
+		nodes:        newNodeRegistry(),
+		interception: newInterceptionFile(cfg.StateFile),
+		lastStats:    make(map[string]map[daemonEventIdentity]struct{}),
+		nodePersist:  make(map[string]nodePersistState),
 	}
 }
 
@@ -199,6 +201,8 @@ func (s *service) Notifications(stream pb.UI_NotificationsServer) error {
 	}
 
 	log.Printf("Notifications stream opened for %s", nodeAddr)
+	streamID := s.interception.opened(nodeAddr)
+	defer s.interception.closed(nodeAddr, streamID)
 
 	done := make(chan struct{})
 	go func() {
@@ -209,14 +213,33 @@ func (s *service) Notifications(stream pb.UI_NotificationsServer) error {
 				log.Printf("Notifications recv from %s ended: %v", nodeAddr, err)
 				return
 			}
+			if reply.Code != pb.NotificationReplyCode_OK {
+				log.Printf("ERROR notification id=%d failed on %s: %s", reply.Id, nodeAddr, reply.Data)
+			}
 			s.nodes.HandleReply(reply)
+			if on, confirmed := s.interception.replied(nodeAddr, streamID, reply); confirmed {
+				node.interceptOn.Store(on)
+			}
 			select {
 			case s.bus.NotifReply <- bus.NotifReply{Peer: nodeAddr, Reply: reply}:
 			default:
-				log.Fatalf("FATAL: NotifReply channel full, reply id=%d from %s cannot be delivered", reply.Id, nodeAddr)
+				// Nothing reads NotifReply, so it fills after 64 replies; drop instead of exiting.
 			}
 		}
 	}()
+
+	// The daemon always starts intercepting. Send directly so the disable precedes any queued toggle
+	// and cannot be taken by an older stream that is still closing.
+	if s.cfg.StartDisabled && !node.interceptOn.Load() {
+		notif := &pb.Notification{Id: uint64(time.Now().UnixNano()), Type: pb.Action_DISABLE_INTERCEPTION}
+		s.interception.sent(nodeAddr, streamID, notif)
+		if err := stream.Send(notif); err != nil {
+			log.Printf("ERROR notification send to %s: %v", nodeAddr, err)
+			s.handleDisconnect(nodeAddr, peerAddr)
+			return err
+		}
+		log.Printf("Sending notification type=%s to %s", notif.Type, nodeAddr)
+	}
 
 	for {
 		select {
@@ -226,6 +249,7 @@ func (s *service) Notifications(stream pb.UI_NotificationsServer) error {
 				return nil
 			}
 			log.Printf("Sending notification type=%s to %s", notif.Type, nodeAddr)
+			s.interception.sent(nodeAddr, streamID, notif)
 			if err := stream.Send(notif); err != nil {
 				log.Printf("ERROR notification send to %s: %v", nodeAddr, err)
 				return err

@@ -103,6 +103,7 @@ func New(cfg *config.Config, eventBus *bus.EventBus, database *db.DB) *App {
 		prompt:        newPromptModel(cfg.DefaultAction, cfg.DefaultDuration, cfg.DefaultTimeout, database),
 	}
 	app.focusState.Store(true)
+	app.nodes.startDisabled = cfg.StartDisabled
 	return app
 }
 

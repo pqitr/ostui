@@ -179,13 +179,13 @@ func TestAppRoutesKeysToActiveRulesFilter(t *testing.T) {
 		prompt:    &promptModel{},
 	}
 
-	model, cmd := app.Update(keyPress("q"))
+	model, cmd := app.Update(keyPress("1"))
 	if cmd != nil {
-		t.Fatal("expected active filter input to suppress global quit")
+		t.Fatal("expected active filter input to suppress global shortcuts")
 	}
 	updated := model.(*App)
-	if updated.rules.filterText != "q" {
-		t.Fatalf("expected q to be typed into filter, got %q", updated.rules.filterText)
+	if updated.rules.filterText != "1" {
+		t.Fatalf("expected 1 to be typed into filter, got %q", updated.rules.filterText)
 	}
 	if updated.activeTab != tabRules {
 		t.Fatalf("expected active tab to remain rules, got %d", updated.activeTab)

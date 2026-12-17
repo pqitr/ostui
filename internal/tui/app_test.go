@@ -117,6 +117,30 @@ func TestAppIgnoresTicksFromInvalidatedFocusGeneration(t *testing.T) {
 	}
 }
 
+func TestAppQuitsOnlyOnCtrlC(t *testing.T) {
+	tests := []struct {
+		name     string
+		key      tea.KeyPressMsg
+		wantQuit bool
+	}{
+		{"q", keyPress("q"), false},
+		{"ctrl+c", ctrlKey('c'), true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := newTestApp(t)
+			_, cmd := app.Update(tt.key)
+			quit := false
+			if cmd != nil {
+				_, quit = cmd().(tea.QuitMsg)
+			}
+			if quit != tt.wantQuit {
+				t.Fatalf("quit = %v, want %v", quit, tt.wantQuit)
+			}
+		})
+	}
+}
+
 func TestRendererFPSBoundsLatencyAndWakeups(t *testing.T) {
 	if rendererFPS != 30 {
 		t.Fatalf("expected renderer FPS capped at 30, got %d", rendererFPS)

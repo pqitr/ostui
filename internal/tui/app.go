@@ -543,7 +543,7 @@ func (a *App) renderTabBar() string {
 func (a *App) renderHelp() string {
 	helpEntries := []struct{ key, desc string }{
 		{"1-5", "Switch view"},
-		{"q / Ctrl+C", "Quit"},
+		{"Ctrl+C", "Quit"},
 		{"?", "Toggle help"},
 		{"j/k, up/down", "Navigate"},
 		{"g/G, home/end", "Top / bottom"},

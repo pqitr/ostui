@@ -40,7 +40,7 @@ func (m *statusBarModel) View() string {
 			lipgloss.NewStyle().Foreground(colorYellow).Render("⚠ "+m.alert)
 	}
 
-	right := statusBarStyle.Render("?:help  q:quit")
+	right := statusBarStyle.Render("?:help")
 
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 0 {

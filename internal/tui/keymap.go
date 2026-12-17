@@ -35,7 +35,7 @@ var keys = keyMap{
 	Tab4:     key.NewBinding(key.WithKeys("4"), key.WithHelp("4", "Firewall")),
 	Tab5:     key.NewBinding(key.WithKeys("5"), key.WithHelp("5", "Alerts")),
 	Help:     key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "Help")),
-	Quit:     key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "Quit")),
+	Quit:     key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "Quit")),
 	Up:       key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("k/up", "Up")),
 	Down:     key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("j/down", "Down")),
 	Top:      key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/home", "Top")),

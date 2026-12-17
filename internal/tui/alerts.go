@@ -45,6 +45,12 @@ func (m *alertsModel) Update(msg tea.Msg) tea.Cmd {
 			if m.cursor < len(m.alerts)-1 {
 				m.cursor++
 			}
+		case key.Matches(msg, keys.Top):
+			m.cursor = 0
+		case key.Matches(msg, keys.Bottom):
+			if len(m.alerts) > 0 {
+				m.cursor = len(m.alerts) - 1
+			}
 		case key.Matches(msg, key.NewBinding(key.WithKeys("r"))):
 			m.loadAlerts()
 		}

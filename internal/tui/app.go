@@ -360,6 +360,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if a.dashboard.selectedConn < a.dashboard.scrollOffset {
 					a.dashboard.scrollOffset = a.dashboard.selectedConn
 				}
+			case "g", "home":
+				a.dashboard.selectedConn = 0
+				a.dashboard.scrollOffset = 0
+			case "G", "end":
+				a.dashboard.selectedConn = len(a.dashboard.cachedGroups) - 1
+				if a.dashboard.selectedConn < 0 {
+					a.dashboard.selectedConn = 0
+				}
+				layout := ComputeLayout(a.width, a.height-2)
+				visible := layout.BottomHeight - 4
+				if visible > 0 {
+					a.dashboard.scrollOffset = max(0, a.dashboard.selectedConn-visible+1)
+				}
 			case "t":
 				a.dashboard.topNPage = (a.dashboard.topNPage + 1) % topNCount
 				a.dashboard.topNScroll = 0
@@ -533,6 +546,7 @@ func (a *App) renderHelp() string {
 		{"q / Ctrl+C", "Quit"},
 		{"?", "Toggle help"},
 		{"j/k, up/down", "Navigate"},
+		{"g/G, home/end", "Top / bottom"},
 		{"Enter", "Select"},
 		{"Esc", "Back / Default"},
 		{"/", "Filter"},

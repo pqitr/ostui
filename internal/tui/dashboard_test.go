@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	pb "github.com/safedoor/ostui/proto/protocol"
 )
 
@@ -265,6 +267,44 @@ func TestDashboardCachesGroupsUntilDataOrExpiry(t *testing.T) {
 	expired := m.groupedConnections(now.Add(61 * time.Second))
 	if len(expired) != 0 {
 		t.Fatalf("expected expiry boundary to invalidate groups, got %+v", expired)
+	}
+}
+
+func TestDashboardEndScrollsToLastGroup(t *testing.T) {
+	app := newTestApp(t)
+	app.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	visible := ComputeLayout(120, 38).BottomHeight - 4
+	if visible <= 0 {
+		t.Fatalf("test layout has no visible rows (%d)", visible)
+	}
+
+	tests := []struct {
+		name       string
+		groups     int
+		offset     int
+		wantOffset int
+	}{
+		{"empty", 0, 3, 0},
+		{"fits on screen", 2, 3, 0},
+		{"from top", visible + 5, 0, 5},
+		{"list shrank below offset", visible + 5, 3 * visible, 5},
+	}
+	for _, key := range []tea.KeyPressMsg{keyPress("G"), specialKey(tea.KeyEnd)} {
+		for _, tt := range tests {
+			t.Run(key.String()+"/"+tt.name, func(t *testing.T) {
+				app.dashboard.cachedGroups = make([]connGroup, tt.groups)
+				app.dashboard.selectedConn = 0
+				app.dashboard.scrollOffset = tt.offset
+				app.Update(key)
+
+				if want := max(0, tt.groups-1); app.dashboard.selectedConn != want {
+					t.Errorf("selectedConn = %d, want %d", app.dashboard.selectedConn, want)
+				}
+				if app.dashboard.scrollOffset != tt.wantOffset {
+					t.Errorf("scrollOffset = %d, want %d", app.dashboard.scrollOffset, tt.wantOffset)
+				}
+			})
+		}
 	}
 }
 

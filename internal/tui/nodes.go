@@ -72,6 +72,12 @@ func (m *nodesModel) Update(msg tea.Msg) tea.Cmd {
 			if m.cursor < len(m.nodes)-1 {
 				m.cursor++
 			}
+		case key.Matches(msg, keys.Top):
+			m.cursor = 0
+		case key.Matches(msg, keys.Bottom):
+			if len(m.nodes) > 0 {
+				m.cursor = len(m.nodes) - 1
+			}
 		case key.Matches(msg, key.NewBinding(key.WithKeys("i"))):
 			m.toggleInterception()
 		case key.Matches(msg, keys.Delete):

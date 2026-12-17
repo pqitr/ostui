@@ -12,6 +12,8 @@ type keyMap struct {
 	Quit     key.Binding
 	Up       key.Binding
 	Down     key.Binding
+	Top      key.Binding
+	Bottom   key.Binding
 	Enter    key.Binding
 	Esc      key.Binding
 	Filter   key.Binding
@@ -36,6 +38,8 @@ var keys = keyMap{
 	Quit:     key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "Quit")),
 	Up:       key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("k/up", "Up")),
 	Down:     key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("j/down", "Down")),
+	Top:      key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/home", "Top")),
+	Bottom:   key.NewBinding(key.WithKeys("G", "end"), key.WithHelp("G/end", "Bottom")),
 	Enter:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "Select")),
 	Esc:      key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "Back")),
 	Filter:   key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "Filter")),
